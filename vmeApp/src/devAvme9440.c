@@ -99,6 +99,7 @@
 #include <biRecord.h>
 #include <mbboRecord.h>
 #include <mbbiRecord.h>
+#include <epicsStdio.h>
 
 
 /* Define symbolic constants */
