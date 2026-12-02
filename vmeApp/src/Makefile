@@ -21,7 +21,7 @@ DBD_vxWorks += vmeRecord.dbd
 DBD_vxWorks += vmeSupport.dbd
 DBD_vxWorks += vmeVXSupport.dbd
 
-# RTEMS vme library currently only support the Heidenhain IK320
+# RTEMS VME device support
 DBD_RTEMS += vmeRTEMSSupport.dbd 
 
 #=============================
@@ -41,6 +41,10 @@ vme_SRCS_RTEMS += devIK320.c
 vme_SRCS_RTEMS += drvIK320.c
 vme_SRCS_RTEMS += drvIK320ErrStat.c
 vme_SRCS_RTEMS += aiCvtDouble.c
+
+# Struck SIS3803 scaler
+vme_SRCS_vxWorks += devScaler_SIS3803.c
+vme_SRCS_RTEMS += devScaler_SIS3803.c
 
 #vme_SRCS_vxWorks += devScaler.c
 vme_SRCS_vxWorks += devScaler_debug.c
