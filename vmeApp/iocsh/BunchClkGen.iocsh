@@ -18,4 +18,4 @@ dbLoadRecords("$(VME)/vmeApp/Db/BunchClkGen.db", "UNIT=$(PREFIX)$(INSTANCE),C=$(
 BunchClkGenConfigure($(CARD=0), $(ADDRESS))
 
 #- sequence program
-doAfterIocInit("seq &getFillPat, 'unit=$(PREFIX)$(INSTANCE)'")
+afterIocRunning("seq &getFillPat, 'unit=$(PREFIX)$(INSTANCE)'")
