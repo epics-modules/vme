@@ -85,6 +85,7 @@ extern int logMsg(char *fmt, ...);
 
 #include	"scalerRecord.h"
 #include	"devScaler.h"
+#include <epicsStdio.h>
 
 
 #define MAX(a,b) (a)>(b)?(a):(b)

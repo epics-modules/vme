@@ -92,6 +92,7 @@ extern int logMsg(char *fmt, ...);
 
 #include	"scalerRecord.h"
 #include	"devScaler.h"
+#include <epicsStdio.h>
 
 /*** Debug support ***/
 #ifdef NODEBUG
