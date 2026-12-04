@@ -41,25 +41,27 @@
 
 long avme9210_write( unsigned short, unsigned short, unsigned short);
 
-long aoAvme9210_init(int);
-long aoAvme9210_init_record(struct aoRecord *pao);
+/* aoAvme9210_init_record takes a struct dbCommon * to match the typed dset
+ * slot, and recovers the concrete record type internally. */
+long aoAvme9210_init(int after);
+long aoAvme9210_init_record(struct dbCommon *pcommon);
 long aoAvme9210_write(struct aoRecord *);
-long aoAvme9210_special_linconv(struct aoRecord *, long);
+long aoAvme9210_special_linconv(struct aoRecord *, int after);
 
-struct {
-  int number;
-  DEVSUPFUN report;
-  DEVSUPFUN init;
-  DEVSUPFUN init_record;
-  DEVSUPFUN get_ioint_info;
-  DEVSUPFUN write;
-  DEVSUPFUN special_linconv;
-} devAoAvme9210 = {
-  6,
-  NULL,
-  aoAvme9210_init,
-  aoAvme9210_init_record,
-  NULL,
+/* devAoAvme9210 serves the ao record type, so use the matching typed dset from
+ * Base.  When building against a Base that predates the HAS_xxxdset macros,
+ * fall back to a module-local typed struct with the same layout. */
+
+#ifndef HAS_aodset
+typedef struct aodset {
+    dset common;
+    long (*write_ao)(struct aoRecord *prec);
+    long (*special_linconv)(struct aoRecord *prec, int after);
+} aodset;
+#endif
+
+aodset devAoAvme9210 = {
+  {6, NULL, aoAvme9210_init, aoAvme9210_init_record, NULL},
   aoAvme9210_write,
   aoAvme9210_special_linconv
 };
@@ -75,11 +77,12 @@ long aoAvme9210_init(int after)
   return 0;
 }
 
-long aoAvme9210_init_record(struct aoRecord *pao)
+long aoAvme9210_init_record(struct dbCommon *pcommon)
 /*-----------------------------------------------------------------------------
  *  Called once for each record
  *----------------------------------------------------------------------------*/
 {
+  struct aoRecord *pao = (struct aoRecord *)pcommon;
   struct vmeio 	*pvmeio;
   unsigned short  value;
 
@@ -121,7 +124,7 @@ long aoAvme9210_write(struct aoRecord *pao)
   return 0;
 }
 
-long aoAvme9210_special_linconv(struct aoRecord *pao, long after)
+long aoAvme9210_special_linconv(struct aoRecord *pao, int after)
 /*-----------------------------------------------------------------------------
  *  set new linear conversion slope since something changed
  *----------------------------------------------------------------------------*/

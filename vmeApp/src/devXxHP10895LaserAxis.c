@@ -152,14 +152,16 @@ void devHPLaserAxis_Register(void)
 epicsExportRegistrar(devHPLaserAxis_Register);
 
 
-STATIC int devHPLaserAxisReport();
+/* The init_xxx_record routines take a struct dbCommon * to match the typed dset
+ * slots, and recover the concrete record type internally. */
+STATIC long devHPLaserAxisReport(int level);
 STATIC long init(int flag);
-STATIC long init_bi_record(struct biRecord *p);
-STATIC long init_bo_record(struct boRecord *p);
-STATIC long init_mbbi_record(struct mbbiRecord *p);
-STATIC long init_mbbo_record(struct mbboRecord *p);
-STATIC long init_li_record(struct longinRecord *p);
-STATIC long init_lo_record(struct longoutRecord *p);
+STATIC long init_bi_record(struct dbCommon *pcommon);
+STATIC long init_bo_record(struct dbCommon *pcommon);
+STATIC long init_mbbi_record(struct dbCommon *pcommon);
+STATIC long init_mbbo_record(struct dbCommon *pcommon);
+STATIC long init_li_record(struct dbCommon *pcommon);
+STATIC long init_lo_record(struct dbCommon *pcommon);
 STATIC long read_bi(struct biRecord *p);
 STATIC long write_bo(struct boRecord *p);
 STATIC long read_mbbi(struct mbbiRecord *p);
@@ -170,127 +172,90 @@ STATIC long read_li(struct longinRecord *p);
 volatile int devHPLaserAxisDebug = 0; 
 epicsExportAddress(int, devHPLaserAxisDebug);
 
-/* Create the DSET for devBiHP10895LaserAxis */
-typedef struct {
-	long            number;
-	DEVSUPFUN       report;
-	DEVSUPFUN       init;
-	DEVSUPFUN       init_record;
-	DEVSUPFUN       get_ioint_info;
-	DEVSUPFUN       read;
-} devBiHP10895LaserAxis_dset;
+/* The dsets below serve standard record types, so use the matching typed dsets
+ * from Base.  When building against a Base that predates the HAS_xxxdset macros,
+ * fall back to module-local typed structs with the same layout. */
 
-devBiHP10895LaserAxis_dset devBiHP10895LaserAxis = {
-	5,
-	NULL,
-	NULL,
-	init_bi_record,
-	NULL,
+#ifndef HAS_bidset
+typedef struct bidset {
+    dset common;
+    long (*read_bi)(struct biRecord *prec);
+} bidset;
+#endif
+#ifndef HAS_bodset
+typedef struct bodset {
+    dset common;
+    long (*write_bo)(struct boRecord *prec);
+} bodset;
+#endif
+#ifndef HAS_mbbidset
+typedef struct mbbidset {
+    dset common;
+    long (*read_mbbi)(struct mbbiRecord *prec);
+} mbbidset;
+#endif
+#ifndef HAS_mbbodset
+typedef struct mbbodset {
+    dset common;
+    long (*write_mbbo)(struct mbboRecord *prec);
+} mbbodset;
+#endif
+#ifndef HAS_longindset
+typedef struct longindset {
+    dset common;
+    long (*read_longin)(struct longinRecord *prec);
+} longindset;
+#endif
+#ifndef HAS_longoutdset
+typedef struct longoutdset {
+    dset common;
+    long (*write_longout)(struct longoutRecord *prec);
+} longoutdset;
+#endif
+
+/* Create the DSET for devBiHP10895LaserAxis */
+bidset devBiHP10895LaserAxis = {
+	{5, NULL, NULL, init_bi_record, NULL},
 	read_bi
 };
 
 epicsExportAddress(dset, devBiHP10895LaserAxis);
 
 /* Create the DSET for devBoHP10895LaserAxis */
-typedef struct {
-	long		number;
-	DEVSUPFUN	report;
-	DEVSUPFUN	init;
-	DEVSUPFUN	init_record;
-	DEVSUPFUN	get_ioint_info;
-	DEVSUPFUN	write;
-} devBoHP10895LaserAxis_dset;
-
-devBoHP10895LaserAxis_dset devBoHP10895LaserAxis = {
-	5,
-	(DEVSUPFUN) devHPLaserAxisReport,
-	init,
-	init_bo_record,
-	NULL,
+bodset devBoHP10895LaserAxis = {
+	{5, devHPLaserAxisReport, init, init_bo_record, NULL},
 	write_bo
 };
 
 epicsExportAddress(dset, devBoHP10895LaserAxis);
 
 /* Create the DSET for devMbbiHP10895LaserAxis */
-typedef struct {
-	long            number;
-	DEVSUPFUN       report;
-	DEVSUPFUN       init;
-	DEVSUPFUN       init_record;
-	DEVSUPFUN       get_ioint_info;
-	DEVSUPFUN       read;
-} devMbbiHP10895LaserAxis_dset;
-
-devMbbiHP10895LaserAxis_dset devMbbiHP10895LaserAxis = {
-	5,
-	NULL,
-	NULL,
-	init_mbbi_record,
-	NULL,
+mbbidset devMbbiHP10895LaserAxis = {
+	{5, NULL, NULL, init_mbbi_record, NULL},
 	read_mbbi
 };
 
 epicsExportAddress(dset, devMbbiHP10895LaserAxis);
 
 /* Create the DSET for devMbboHP10895LaserAxis */
-typedef struct {
-	long		number;
-	DEVSUPFUN	report;
-	DEVSUPFUN	init;
-	DEVSUPFUN	init_record;
-	DEVSUPFUN	get_ioint_info;
-	DEVSUPFUN	write;
-} devMbboHP10895LaserAxis_dset;
-
-devMbboHP10895LaserAxis_dset devMbboHP10895LaserAxis = {
-	5,
-	(DEVSUPFUN) devHPLaserAxisReport,
-	init,
-	init_mbbo_record,
-	NULL,
+mbbodset devMbboHP10895LaserAxis = {
+	{5, devHPLaserAxisReport, init, init_mbbo_record, NULL},
 	write_mbbo
 };
 
 epicsExportAddress(dset, devMbboHP10895LaserAxis);
 
 /* Create the DSET for devLiHP10895LaserAxis */
-typedef struct {
-	long            number;
-	DEVSUPFUN       report;
-	DEVSUPFUN       init;
-	DEVSUPFUN       init_record;
-	DEVSUPFUN       get_ioint_info;
-	DEVSUPFUN       read;
-} devLiHP10895LaserAxis_dset;
-
-devLiHP10895LaserAxis_dset devLiHP10895LaserAxis = {
-	5,
-	NULL,
-	NULL,
-	init_li_record,
-	NULL,
+longindset devLiHP10895LaserAxis = {
+	{5, NULL, NULL, init_li_record, NULL},
 	read_li
 };
 
 epicsExportAddress(dset, devLiHP10895LaserAxis);
 
 /* Create the DSET for devLoHP10895LaserAxis */
-typedef struct {
-	long            number;
-	DEVSUPFUN       report;
-	DEVSUPFUN       init;
-	DEVSUPFUN       init_record;
-	DEVSUPFUN       get_ioint_info;
-	DEVSUPFUN       write;
-} devLoHP10895LaserAxis_dset;
-
-devLoHP10895LaserAxis_dset devLoHP10895LaserAxis = {
-	5,
-	NULL,
-	NULL,
-	init_lo_record,
-	NULL,
+longoutdset devLoHP10895LaserAxis = {
+	{5, NULL, NULL, init_lo_record, NULL},
 	write_lo
 };
 
@@ -326,7 +291,7 @@ static int baseAddress = 0x1000;
 static int numCards = 0;
 static struct ioCard *card;
 
-STATIC int devHPLaserAxisReport()
+STATIC long devHPLaserAxisReport(int level)
 {
 	return(0);
 }
@@ -372,8 +337,9 @@ STATIC long init(int flag)
 	return(OK);
 }
 
-STATIC long init_bi_record(struct biRecord *p)
+STATIC long init_bi_record(struct dbCommon *pcommon)
 {
+	struct biRecord *p = (struct biRecord *)pcommon;
 	int status = 0;
 	int signal = p->inp.value.vmeio.signal;
 	int cardNum = p->inp.value.vmeio.card;
@@ -413,8 +379,9 @@ STATIC long init_bi_record(struct biRecord *p)
 	return(status);
 }
 
-STATIC long init_bo_record(struct boRecord *p)
+STATIC long init_bo_record(struct dbCommon *pcommon)
 {
+	struct boRecord *p = (struct boRecord *)pcommon;
     int status = 0;
 	int signal = p->out.value.vmeio.signal;
  	int cardNum = p->out.value.vmeio.card;
@@ -454,8 +421,9 @@ STATIC long init_bo_record(struct boRecord *p)
 	return(status);
 }
 
-STATIC long init_mbbi_record(struct mbbiRecord *p)
+STATIC long init_mbbi_record(struct dbCommon *pcommon)
 {
+	struct mbbiRecord *p = (struct mbbiRecord *)pcommon;
 	int status = 0;
 	int signal = p->inp.value.vmeio.signal;
  	int cardNum = p->inp.value.vmeio.card;
@@ -497,8 +465,9 @@ STATIC long init_mbbi_record(struct mbbiRecord *p)
 	return(0);
 }
 
-STATIC long init_mbbo_record(struct mbboRecord *p)
+STATIC long init_mbbo_record(struct dbCommon *pcommon)
 {
+	struct mbboRecord *p = (struct mbboRecord *)pcommon;
 	int status = 0;
 	int signal = p->out.value.vmeio.signal;
  	int cardNum = p->out.value.vmeio.card;
@@ -541,8 +510,9 @@ STATIC long init_mbbo_record(struct mbboRecord *p)
 	return(status);
 }
 
-STATIC long init_li_record(struct longinRecord *p)
+STATIC long init_li_record(struct dbCommon *pcommon)
 {
+	struct longinRecord *p = (struct longinRecord *)pcommon;
 	int status = 0;
 	int signal = p->inp.value.vmeio.signal;
  	int cardNum = p->inp.value.vmeio.card;
@@ -580,8 +550,9 @@ STATIC long init_li_record(struct longinRecord *p)
    return(status);
 }
 
-STATIC long init_lo_record(struct longoutRecord *p)
+STATIC long init_lo_record(struct dbCommon *pcommon)
 {
+	struct longoutRecord *p = (struct longoutRecord *)pcommon;
     int status = 0;
 	int signal = p->out.value.vmeio.signal;
   	int cardNum = p->out.value.vmeio.card;

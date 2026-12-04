@@ -218,18 +218,40 @@ typedef struct rMRD__INST
 } rMRD__INST;
 
 
-/* Declare DSET data structure */
-typedef struct rMRD__DSET
-{
-   long      number;             /* # of method pointers */
-   DEVSUPFUN report;             /* Reports device support information */
-   DEVSUPFUN init;               /* Device support initialization */
-   DEVSUPFUN init_record;        /* Record support initialization */
-   DEVSUPFUN get_ioint_info;     /* Associate interrupt source with record */
-   DEVSUPFUN read_write;         /* Read/Write method */
-   DEVSUPFUN specialLinconv;     /* Special processing for AO/AI records */
-
-} rMRD__DSET;
+/* Each dset serves a standard record type, so use the matching typed dset from
+ * Base.  When building against a Base that predates the HAS_xxxdset macros, fall
+ * back to module-local typed structs with the same layout. */
+#ifndef HAS_aidset
+typedef struct aidset {
+    dset common;
+    long (*read_ai)(struct aiRecord *prec);
+    long (*special_linconv)(struct aiRecord *prec, int after);
+} aidset;
+#endif
+#ifndef HAS_bidset
+typedef struct bidset {
+    dset common;
+    long (*read_bi)(struct biRecord *prec);
+} bidset;
+#endif
+#ifndef HAS_bodset
+typedef struct bodset {
+    dset common;
+    long (*write_bo)(struct boRecord *prec);
+} bodset;
+#endif
+#ifndef HAS_longindset
+typedef struct longindset {
+    dset common;
+    long (*read_longin)(struct longinRecord *prec);
+} longindset;
+#endif
+#ifndef HAS_mbbidset
+typedef struct mbbidset {
+    dset common;
+    long (*read_mbbi)(struct mbbiRecord *prec);
+} mbbidset;
+#endif
 
 
 /* Define local variants (one instance of MRD-100 only) */
@@ -249,34 +271,36 @@ static rMRD__INST* mrd__inputCommon( ULONG, char*, struct vmeio* );
 static long        mrd__compareCommon( short, char*, struct vmeio* );
 
 
-static long ai__init( struct aiRecord* );
+/* The init_record and get_ioint_info routines take a struct dbCommon * to match
+ * the typed dset slots, and recover the concrete record type internally. */
+static long ai__init( struct dbCommon* );
 static long ai__read( struct aiRecord* );
 
-static long bi__init( struct biRecord* );
+static long bi__init( struct dbCommon* );
 static long bi__read( struct biRecord* );
-static long bi__getIntInfo( int, struct biRecord*, IOSCANPVT* );
+static long bi__getIntInfo( int, struct dbCommon*, IOSCANPVT* );
 
-static long bo__init( struct boRecord* );
+static long bo__init( struct dbCommon* );
 static long bo__write( struct boRecord* );
 
-static long longin__init( struct longinRecord* );
+static long longin__init( struct dbCommon* );
 static long longin__read( struct longinRecord* );
 
-static long mbbi__init( struct mbbiRecord* );
+static long mbbi__init( struct dbCommon* );
 static long mbbi__read( struct mbbiRecord* );
 
 
 /* Define DSET structures */
-static rMRD__DSET devAiAvmeMRD   =
-   {6, NULL,        NULL, ai__init,      NULL,           ai__read,       NULL};
-static rMRD__DSET devBiAvmeMRD   =
-   {5, mrd__report, NULL, bi__init,      bi__getIntInfo, bi__read,       NULL};
-static rMRD__DSET devBoAvmeMRD   =
-   {5, NULL,        NULL, bo__init,      NULL,           bo__write,      NULL};
-static rMRD__DSET devLiAvmeMRD   =
-   {5, NULL,        NULL, longin__init,  NULL,           longin__read,   NULL};
-static rMRD__DSET devMbbiAvmeMRD =
-   {5, NULL,        NULL, mbbi__init,    NULL,           mbbi__read,     NULL};
+aidset devAiAvmeMRD =
+   {{6, NULL,        NULL, ai__init,      NULL},           ai__read,     NULL};
+bidset devBiAvmeMRD =
+   {{5, mrd__report, NULL, bi__init,      bi__getIntInfo}, bi__read};
+bodset devBoAvmeMRD =
+   {{5, NULL,        NULL, bo__init,      NULL},           bo__write};
+longindset devLiAvmeMRD =
+   {{5, NULL,        NULL, longin__init,  NULL},           longin__read};
+mbbidset devMbbiAvmeMRD =
+   {{5, NULL,        NULL, mbbi__init,    NULL},           mbbi__read};
 
 
 /* Publish DSET structure references to EPICS */
@@ -707,8 +731,9 @@ static long mrd__compareCommon( short type, char* precnam, struct vmeio* pvmeio 
  * Developer notes:
  *
  */
-static long ai__init( struct aiRecord* pai )
+static long ai__init( struct dbCommon* pcommon )
 {
+struct aiRecord* pai = (struct aiRecord*)pcommon;
 long        sts = MRD__STS_OK;
 rMRD__INST* pinst;
 
@@ -848,8 +873,9 @@ static long ai__read( struct aiRecord* pai )
  * Developer notes:
  *
  */
-static long bi__init( struct biRecord* pbi )
+static long bi__init( struct dbCommon* pcommon )
 {
+struct biRecord* pbi = (struct biRecord*)pcommon;
 long        sts = MRD__STS_OK;
 ULONG       readback;
 rMRD__INST* pinst;
@@ -984,7 +1010,7 @@ static long bi__read( struct biRecord* pbi )
  * Developer notes:
  *
  */
-static long bi__getIntInfo( int cmd, struct biRecord* pbi, IOSCANPVT* ppvt )
+static long bi__getIntInfo( int cmd, struct dbCommon* pcommon, IOSCANPVT* ppvt )
 {
 long sts;
 
@@ -1025,8 +1051,9 @@ long sts;
  * Developer notes:
  *
  */
-static long bo__init( struct boRecord* pbo )
+static long bo__init( struct dbCommon* pcommon )
 {
+struct boRecord* pbo = (struct boRecord*)pcommon;
 long        sts = MRD__STS_OK;
 ULONG       readback;
 rMRD__INST* pinst;
@@ -1178,8 +1205,9 @@ static long bo__write( struct boRecord* pbo )
  * Developer notes:
  *
  */
-static long longin__init( struct longinRecord* pli )
+static long longin__init( struct dbCommon* pcommon )
 {
+struct longinRecord* pli = (struct longinRecord*)pcommon;
 long        sts = MRD__STS_OK;
 rMRD__INST* pinst;
 
@@ -1303,8 +1331,9 @@ static long longin__read( struct longinRecord* pli )
  *    1) The mask (data width) is determined from the NOBT field.
  *
  */
-static long mbbi__init( struct mbbiRecord* pmbbi )
+static long mbbi__init( struct dbCommon* pcommon )
 {
+struct mbbiRecord* pmbbi = (struct mbbiRecord*)pcommon;
 long        sts = MRD__STS_OK;
 ULONG       readback;
 rMRD__INST* pinst;

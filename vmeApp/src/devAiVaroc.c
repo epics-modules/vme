@@ -61,26 +61,26 @@
 extern int varoc_driver(unsigned short card, unsigned short chan, int numbits,
 	int gray, long *prbval);
 
-static long init_record();
-static long read_ai();
-static long special_linconv();
+/* init_record takes a struct dbCommon * to match the typed dset slot, and
+ * recovers the concrete record type internally. */
+static long init_record(struct dbCommon *pcommon);
+static long read_ai(struct aiRecord *pai);
+static long special_linconv(struct aiRecord *pai, int after);
 
-typedef struct {
-	long		number;
-	DEVSUPFUN	report;
-	DEVSUPFUN	init;
-	DEVSUPFUN	init_record;
-	DEVSUPFUN	get_ioint_info;
-	DEVSUPFUN	read_ai;
-	DEVSUPFUN	special_linconv;
-} devAiVaroc_dset;
+/* devAiVaroc serves the ai record type, so use the matching typed dset from
+ * Base.  When building against a Base that predates the HAS_xxxdset macros,
+ * fall back to a module-local typed struct with the same layout. */
 
-devAiVaroc_dset devAiVaroc = {
-	6,
-	NULL,
-	NULL,
-	init_record,
-	NULL,
+#ifndef HAS_aidset
+typedef struct aidset {
+    dset common;
+    long (*read_ai)(struct aiRecord *prec);
+    long (*special_linconv)(struct aiRecord *prec, int after);
+} aidset;
+#endif
+
+aidset devAiVaroc = {
+	{6, NULL, NULL, init_record, NULL},
 	read_ai,
 	special_linconv
 };
@@ -94,9 +94,9 @@ struct dprivate {
 
 
 
-static long init_record(pai)
-    struct aiRecord	*pai;
+static long init_record(struct dbCommon *pcommon)
 {
+    struct aiRecord	*pai = (struct aiRecord *)pcommon;
     int num_bits;
     char sorg[1];
     struct vmeio *pvmeio;
@@ -170,8 +170,7 @@ static long init_record(pai)
 }
 
 
-static long read_ai(pai)
-    struct aiRecord	*pai;
+static long read_ai(struct aiRecord *pai)
 {
   long value;
   long status;
@@ -199,9 +198,7 @@ static long read_ai(pai)
 
 
 
-static long special_linconv(pai,after)
-    struct aiRecord	*pai;
-    int after;
+static long special_linconv(struct aiRecord *pai, int after)
 {
 
     if (!after) return(0);

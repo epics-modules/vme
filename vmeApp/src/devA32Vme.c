@@ -142,20 +142,34 @@
 
 #define ERROR (-1)
 
-static long init_ai(), read_ai();
-static long init_ao(), write_ao();
-static long init_bi(), read_bi();
-static long init_bo(), write_bo();
-static long init_li(), read_li();
-static long init_lo(), write_lo();
-static long init_mbbi(), read_mbbi();
-static long init_mbbo(), write_mbbo();
-static long checkCard(), write_card(), read_card();
-static long get_bi_int_info();
-static void devA32_isr();
-static void devA32RebootFunc();
+/* The init_record and get_ioint_info routines take a struct dbCommon * to match
+ * the typed dset slots, and recover the concrete record type internally. */
+static long init_ai(struct dbCommon *pcommon);
+static long read_ai(struct aiRecord *pai);
+static long init_ao(struct dbCommon *pcommon);
+static long write_ao(struct aoRecord *pao);
+static long init_bi(struct dbCommon *pcommon);
+static long read_bi(struct biRecord *pbi);
+static long init_bo(struct dbCommon *pcommon);
+static long write_bo(struct boRecord *pbo);
+static long init_li(struct dbCommon *pcommon);
+static long read_li(struct longinRecord *pli);
+static long init_lo(struct dbCommon *pcommon);
+static long write_lo(struct longoutRecord *plo);
+static long init_mbbi(struct dbCommon *pcommon);
+static long read_mbbi(struct mbbiRecord *pmbbi);
+static long init_mbbo(struct dbCommon *pcommon);
+static long write_mbbo(struct mbboRecord *pmbbo);
+static long checkCard(short card);
+static long write_card(short card, unsigned short reg, unsigned long mask,
+                       unsigned long value);
+static long read_card(short card, unsigned short reg, unsigned long mask,
+                      unsigned long *value);
+static long get_bi_int_info(int cmd, struct dbCommon *pcommon, IOSCANPVT *ppvt);
+static void devA32_isr(int card);
+static void devA32RebootFunc(void);
 
-static long devA32VmeReport();
+static long devA32VmeReport(int level);
 
 int  devA32VmeDebug = 0; 
 
@@ -202,26 +216,78 @@ typedef struct a32VmeDpvt { /* unique for each record */
   unsigned long   mask;  /* mask to use ...  */
 }a32VmeDpvt;
 
-/* Define the dset for A32VME */
-typedef struct {
-	long		number;
-	DEVSUPFUN	report;		/* used by dbior */
-	DEVSUPFUN	init;	
-	DEVSUPFUN	init_record;	/* called 1 time for each record */
-	DEVSUPFUN	get_ioint_info;	
-	DEVSUPFUN	read_write;
-        DEVSUPFUN       special_linconv;
-} A32VME_DSET;
+/* Define the dsets for A32VME.  Each serves a standard record type, so use the
+ * matching typed dset from Base.  When building against a Base that predates the
+ * HAS_xxxdset macros, fall back to module-local typed structs with the same
+ * layout. */
 
-A32VME_DSET devAiA32Vme =   {6, NULL, NULL, init_ai, NULL, read_ai,  NULL};
-A32VME_DSET devAoA32Vme =   {6, NULL, NULL, init_ao, NULL, write_ao, NULL};
-A32VME_DSET devBiA32Vme =   {5, devA32VmeReport,NULL,init_bi, get_bi_int_info, 
-                             read_bi,  NULL};
-A32VME_DSET devBoA32Vme =   {5, NULL, NULL, init_bo, NULL, write_bo, NULL};
-A32VME_DSET devLiA32Vme =   {5, NULL, NULL, init_li, NULL, read_li,  NULL};
-A32VME_DSET devLoA32Vme =   {5, NULL, NULL, init_lo, NULL, write_lo, NULL};
-A32VME_DSET devMbbiA32Vme = {5, NULL, NULL, init_mbbi, NULL, read_mbbi,  NULL};
-A32VME_DSET devMbboA32Vme = {5, NULL, NULL, init_mbbo, NULL, write_mbbo, NULL};
+#ifndef HAS_aidset
+typedef struct aidset {
+    dset common;
+    long (*read_ai)(struct aiRecord *prec);
+    long (*special_linconv)(struct aiRecord *prec, int after);
+} aidset;
+#endif
+#ifndef HAS_aodset
+typedef struct aodset {
+    dset common;
+    long (*write_ao)(struct aoRecord *prec);
+    long (*special_linconv)(struct aoRecord *prec, int after);
+} aodset;
+#endif
+#ifndef HAS_bidset
+typedef struct bidset {
+    dset common;
+    long (*read_bi)(struct biRecord *prec);
+} bidset;
+#endif
+#ifndef HAS_bodset
+typedef struct bodset {
+    dset common;
+    long (*write_bo)(struct boRecord *prec);
+} bodset;
+#endif
+#ifndef HAS_longindset
+typedef struct longindset {
+    dset common;
+    long (*read_longin)(struct longinRecord *prec);
+} longindset;
+#endif
+#ifndef HAS_longoutdset
+typedef struct longoutdset {
+    dset common;
+    long (*write_longout)(struct longoutRecord *prec);
+} longoutdset;
+#endif
+#ifndef HAS_mbbidset
+typedef struct mbbidset {
+    dset common;
+    long (*read_mbbi)(struct mbbiRecord *prec);
+} mbbidset;
+#endif
+#ifndef HAS_mbbodset
+typedef struct mbbodset {
+    dset common;
+    long (*write_mbbo)(struct mbboRecord *prec);
+} mbbodset;
+#endif
+
+aidset devAiA32Vme =
+    {{6, NULL, NULL, init_ai, NULL}, read_ai, NULL};
+aodset devAoA32Vme =
+    {{6, NULL, NULL, init_ao, NULL}, write_ao, NULL};
+bidset devBiA32Vme =
+    {{5, devA32VmeReport, NULL, init_bi, get_bi_int_info}, read_bi};
+bodset devBoA32Vme =
+    {{5, NULL, NULL, init_bo, NULL}, write_bo};
+longindset devLiA32Vme =
+    {{5, NULL, NULL, init_li, NULL}, read_li};
+longoutdset devLoA32Vme =
+    {{5, NULL, NULL, init_lo, NULL}, write_lo};
+mbbidset devMbbiA32Vme =
+    {{5, NULL, NULL, init_mbbi, NULL}, read_mbbi};
+mbbodset devMbboA32Vme =
+    {{5, NULL, NULL, init_mbbo, NULL}, write_mbbo};
 
 epicsExportAddress(dset, devAiA32Vme);
 epicsExportAddress(dset, devAoA32Vme);
@@ -234,7 +300,7 @@ epicsExportAddress(dset, devMbboA32Vme);
 
 /**************************************************************************
  **************************************************************************/
-static long devA32VmeReport()
+static long devA32VmeReport(int level)
 {
 int             i;
 int		cardNum = 0;
@@ -326,12 +392,9 @@ int	      iLevel;
  * BI record interrupt routine
  *
  **************************************************************************/
-static long get_bi_int_info(cmd, pbi, ppvt)
-int                     cmd;
-struct biRecord         *pbi;
-IOSCANPVT               *ppvt;
+static long get_bi_int_info(int cmd, struct dbCommon *pcommon, IOSCANPVT *ppvt)
 {
-
+   struct biRecord        *pbi = (struct biRecord *)pcommon;
    struct vmeio           *pvmeio = (struct vmeio *)(&pbi->inp.value);
 
    if(cards[pvmeio->card].ioscanpvt != NULL) {
@@ -381,9 +444,9 @@ static void devA32RebootFunc(void)
  * BO Initialization (Called one time for each BO MSLT card record)
  *
  **************************************************************************/
-static long init_bo(pbo)
-struct boRecord *pbo;
+static long init_bo(struct dbCommon *pcommon)
 {
+    struct boRecord *pbo = (struct boRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit;
     unsigned long 	rawVal;
@@ -456,9 +519,9 @@ struct boRecord *pbo;
  * BI Initialization (Called one time for each BI record)
  *
  **************************************************************************/
-static long init_bi(pbi)
-struct biRecord *pbi;
+static long init_bi(struct dbCommon *pcommon)
 {
+    struct biRecord *pbi = (struct biRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit;
     unsigned long       rawVal;
@@ -533,9 +596,9 @@ struct biRecord *pbi;
  * MBBO Initialization (Called one time for each MBBO record)
  *
  **************************************************************************/
-static long init_mbbo(pmbbo)
-struct mbboRecord   *pmbbo;
+static long init_mbbo(struct dbCommon *pcommon)
 {
+    struct mbboRecord   *pmbbo = (struct mbboRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit;
     unsigned long       rawVal;
@@ -612,9 +675,9 @@ struct mbboRecord   *pmbbo;
  * MBBI Initialization (Called one time for each MBBO record)
  *
  **************************************************************************/
-static long init_mbbi(pmbbi)
-struct mbbiRecord   *pmbbi;
+static long init_mbbi(struct dbCommon *pcommon)
 {
+    struct mbbiRecord   *pmbbi = (struct mbbiRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit;
     unsigned long       rawVal;
@@ -691,9 +754,9 @@ struct mbbiRecord   *pmbbi;
  * AI Initialization (Called one time for each AI record)
  *
  **************************************************************************/
-static long init_ai(pai)
-struct aiRecord   *pai;
+static long init_ai(struct dbCommon *pcommon)
 {
+    struct aiRecord   *pai = (struct aiRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit, numBits, twotype;
     a32VmeDpvt         *pPvt;
@@ -770,9 +833,9 @@ struct aiRecord   *pai;
  * AO Initialization (Called one time for each AO record)
  *
  **************************************************************************/
-static long init_ao(pao)
-struct aoRecord   *pao;
+static long init_ao(struct dbCommon *pcommon)
 {
+    struct aoRecord   *pao = (struct aoRecord *)pcommon;
     long                status = 0;
     unsigned long       rawVal;
     int                 card, args, bit, numBits, twotype;
@@ -862,9 +925,9 @@ struct aoRecord   *pao;
  * LI Initialization (Called one time for each LI record)
  *
  **************************************************************************/
-static long init_li(pli)
-struct longinRecord   *pli;
+static long init_li(struct dbCommon *pcommon)
 {
+    struct longinRecord   *pli = (struct longinRecord *)pcommon;
     long                status = 0;
     int                 card, args, bit, numBits;
     a32VmeDpvt         *pPvt;
@@ -931,9 +994,9 @@ struct longinRecord   *pli;
  * Long Out Initialization (Called one time for each LO record)
  *
  **************************************************************************/
-static long init_lo(plo)
-struct longoutRecord   *plo;
+static long init_lo(struct dbCommon *pcommon)
 {
+    struct longoutRecord   *plo = (struct longoutRecord *)pcommon;
     long                status = 0;
     unsigned long       rawVal;
     int                 card, args, bit, numBits;
@@ -1009,8 +1072,7 @@ struct longoutRecord   *plo;
  * Perform a write operation from a BO record
  *
  **************************************************************************/
-static long write_bo(pbo)
-struct boRecord *pbo;
+static long write_bo(struct boRecord *pbo)
 {
 
   unsigned long 	rawVal;
@@ -1037,8 +1099,7 @@ struct boRecord *pbo;
  * Perform a read operation from a BI record
  *
  **************************************************************************/
-static long read_bi(pbi)
-struct biRecord *pbi;
+static long read_bi(struct biRecord *pbi)
 {
 
   unsigned long       rawVal;
@@ -1061,8 +1122,7 @@ struct biRecord *pbi;
  * Perform a read operation from a MBBI record
  *
  **************************************************************************/
-static long read_mbbi(pmbbi)
-struct mbbiRecord *pmbbi;
+static long read_mbbi(struct mbbiRecord *pmbbi)
 {
 
   unsigned long       rawVal;
@@ -1087,8 +1147,7 @@ struct mbbiRecord *pmbbi;
  * Perform a write operation from a MBBO record
  *
  **************************************************************************/
-static long write_mbbo(pmbbo)
-struct mbboRecord *pmbbo;
+static long write_mbbo(struct mbboRecord *pmbbo)
 {
 
   unsigned long         rawVal;
@@ -1116,8 +1175,7 @@ struct mbboRecord *pmbbo;
  * Perform a read operation from a AI record
  *
  **************************************************************************/
-static long read_ai(pai)
-struct aiRecord *pai;
+static long read_ai(struct aiRecord *pai)
 {
   unsigned long         rawVal;
   a32VmeDpvt           *pPvt = (a32VmeDpvt *)pai->dpvt;
@@ -1147,8 +1205,7 @@ struct aiRecord *pai;
  * Perform a write operation from a AO record
  *
  **************************************************************************/
-static long write_ao(pao)
-struct aoRecord *pao;
+static long write_ao(struct aoRecord *pao)
 {
 
   unsigned long      rawVal;
@@ -1183,8 +1240,7 @@ struct aoRecord *pao;
  * Perform a read operation from a LI record
  *
  **************************************************************************/
-static long read_li(pli)
-struct longinRecord *pli;
+static long read_li(struct longinRecord *pli)
 {
 
   unsigned long         rawVal;
@@ -1208,8 +1264,7 @@ struct longinRecord *pli;
  * Perform a write operation from a LO record
  *
  **************************************************************************/
-static long write_lo(plo)
-struct longoutRecord *plo;
+static long write_lo(struct longoutRecord *plo)
 {
 
   a32VmeDpvt           *pPvt = (a32VmeDpvt *)plo->dpvt;
@@ -1232,11 +1287,8 @@ struct longoutRecord *plo;
  * Raw read a bitfield from the card
  *
  **************************************************************************/
-static long read_card(card, reg, mask, value)
-short           card;  
-unsigned short  reg;
-unsigned long   mask;   /* created in init_bo() */
-unsigned long  *value; /* the value to return from the card */
+static long read_card(short card, unsigned short reg, unsigned long mask,
+                      unsigned long *value) /* value to return from the card */
 {
   if (checkCard(card) == ERROR)
     return(ERROR);
@@ -1256,11 +1308,8 @@ unsigned long  *value; /* the value to return from the card */
  * Write a bitfield to the card retaining the states of the other bits
  *
  **************************************************************************/
-static long write_card(card, reg, mask, value)
-short           card;
-unsigned short  reg;
-unsigned long   mask;
-unsigned long   value;
+static long write_card(short card, unsigned short reg, unsigned long mask,
+                       unsigned long value)
 {
   if (checkCard(card) == ERROR)
     return(ERROR);
@@ -1283,8 +1332,7 @@ unsigned long   value;
  * Make sure card number is valid
  *
  **************************************************************************/
-static long checkCard(card)
-short   card;
+static long checkCard(short card)
 {
   if ((card >= MAX_NUM_CARDS) || (cards[card].base == NULL))
     return(ERROR);

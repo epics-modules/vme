@@ -58,29 +58,29 @@ static void *vmi4116_addrs = (void *)0xff00;
 static void *vmi4116_local_addrs = (void *)0x0;
 volatile int devAoVMI4116Debug = 0;
 
-/* Create the dset for devAoVmiVme4116 */
-static long init_record(aoRecord *pao);
+/* Create the dset for devAoVmiVme4116.  init_record takes a struct dbCommon *
+ * to match the typed dset slot, and recovers the concrete record type
+ * internally. */
+static long init_record(struct dbCommon *pcommon);
 static long write_ao(aoRecord *pao);
 static long special_linconv(aoRecord *pao, int after);
 static long vmi4116_io_report(int level);
-static long	vmi4116_init();
+static long	vmi4116_init(int after);
 
-typedef struct {
-	long		number;
-	DEVSUPFUN	report;
-	DEVSUPFUN	init;
-	DEVSUPFUN	init_record;
-	DEVSUPFUN	get_ioint_info;
-	DEVSUPFUN	write_ao;
-	DEVSUPFUN	special_linconv;
-} DSET;
+/* devAoVMI4116 serves the ao record type, so use the matching typed dset from
+ * Base.  When building against a Base that predates the HAS_xxxdset macros,
+ * fall back to a module-local typed struct with the same layout. */
 
-DSET devAoVMI4116 = {
-	6,
-	vmi4116_io_report,
-	vmi4116_init,
-	init_record,
-	NULL,
+#ifndef HAS_aodset
+typedef struct aodset {
+    dset common;
+    long (*write_ao)(struct aoRecord *prec);
+    long (*special_linconv)(struct aoRecord *prec, int after);
+} aodset;
+#endif
+
+aodset devAoVMI4116 = {
+	{6, vmi4116_io_report, vmi4116_init, init_record, NULL},
 	write_ao,
 	special_linconv
 };
@@ -109,7 +109,7 @@ void VMI4116_setup(int num_cards,	/* maximum number of cards in crate */
 	vmi4116_addrs = addrs;
 }
 
-static long vmi4116_init()
+static long vmi4116_init(int after)
 {
 	short			shval;
 	int                     status;
@@ -163,8 +163,9 @@ static long vmi4116_io_report(int level)
 
 
 
-static long init_record(aoRecord *pao)
+static long init_record(struct dbCommon *pcommon)
 {
+    aoRecord *pao = (aoRecord *)pcommon;
 
     /* ao.out must be an VME_IO */
     switch (pao->out.type) {

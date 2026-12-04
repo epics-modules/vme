@@ -8,6 +8,7 @@ include $(TOP)/configure/CONFIG
 CFG += VME_DEPS
 
 USR_CFLAGS += -DUSE_TYPED_RSET
+USR_CFLAGS += -DUSE_TYPED_DSET
 USR_CFLAGS += -mstrict-align
 USR_CFLAGS += -fno-builtin
 USR_CFLAGS += -mlongcall

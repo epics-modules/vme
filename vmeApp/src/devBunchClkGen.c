@@ -974,53 +974,68 @@ int devBunchClkGenDebug = 0;
 static int* devDebug = &devBunchClkGenDebug;
 epicsExportAddress(int, devBunchClkGenDebug);
 
-static long initBiRecord(struct biRecord*);
+static long initBiRecord(struct dbCommon*);
 static long readBi(struct biRecord*);
 
-static long initBoRecord(struct boRecord*);
+static long initBoRecord(struct dbCommon*);
 static long writeBo(struct boRecord*);
 
-static long initAoRecord(struct aoRecord*);
+static long initAoRecord(struct dbCommon*);
 static long writeAo(struct aoRecord*);
 static long specialLinconvAo(struct aoRecord*, int);
 
-static long initAiRecord(struct aiRecord*);
+static long initAiRecord(struct dbCommon*);
 static long readAi(struct aiRecord*);
 static long specialLinconvAi(struct aiRecord*, int);
 
-static long initWfRecord(struct waveformRecord*);
+static long initWfRecord(struct dbCommon*);
 static long readWf(struct waveformRecord*);
 
-typedef struct DSET
-{
-   long        number;
-   DEVSUPFUN   report;
-   DEVSUPFUN   init;
-   DEVSUPFUN   init_record;
-   DEVSUPFUN   get_ioint_info;
-   DEVSUPFUN   read_write;
-} DSET;
+/* Use Base's typed dsets, falling back to module-local typed structs with the
+ * same layout on Base versions that predate the HAS_xxxdset macros.  The
+ * waveform record type has no HAS_ macro, so its typed dset is always local. */
 
-DSET devBiBunchClkGen = { 5, NULL, NULL, initBiRecord, NULL, readBi  };
-DSET devBoBunchClkGen = { 5, NULL, NULL, initBoRecord, NULL, writeBo };
+#ifndef HAS_aidset
+typedef struct aidset {
+    dset common;
+    long (*read_ai)(struct aiRecord *prec);
+    long (*special_linconv)(struct aiRecord *prec, int after);
+} aidset;
+#endif
+#ifndef HAS_aodset
+typedef struct aodset {
+    dset common;
+    long (*write_ao)(struct aoRecord *prec);
+    long (*special_linconv)(struct aoRecord *prec, int after);
+} aodset;
+#endif
+#ifndef HAS_bidset
+typedef struct bidset {
+    dset common;
+    long (*read_bi)(struct biRecord *prec);
+} bidset;
+#endif
+#ifndef HAS_bodset
+typedef struct bodset {
+    dset common;
+    long (*write_bo)(struct boRecord *prec);
+} bodset;
+#endif
+
+typedef struct bcgWfdset {
+    dset common;
+    long (*read_wf)(struct waveformRecord *prec);
+} bcgWfdset;
+
+bidset devBiBunchClkGen = { { 5, NULL, NULL, initBiRecord, NULL }, readBi  };
+bodset devBoBunchClkGen = { { 5, NULL, NULL, initBoRecord, NULL }, writeBo };
 
 epicsExportAddress(dset, devBiBunchClkGen);
 epicsExportAddress(dset, devBoBunchClkGen);
 
-typedef struct DSETA
-{
-   long        number;
-   DEVSUPFUN   report;
-   DEVSUPFUN   init;
-   DEVSUPFUN   init_record;
-   DEVSUPFUN   get_ioint_info;
-   DEVSUPFUN   read_write;
-   DEVSUPFUN   special_linconv;
-} DSETA;
-
-DSETA devAoBunchClkGen = { 6, NULL, NULL, initAoRecord, NULL, writeAo, specialLinconvAo };
-DSETA devAiBunchClkGen = { 6, NULL, NULL, initAiRecord, NULL, readAi,  specialLinconvAi };
-DSETA devWfBunchClkGen = { 6, NULL, NULL, initWfRecord, NULL, readWf,  NULL             };
+aodset  devAoBunchClkGen = { { 6, NULL, NULL, initAoRecord, NULL }, writeAo, specialLinconvAo };
+aidset  devAiBunchClkGen = { { 6, NULL, NULL, initAiRecord, NULL }, readAi,  specialLinconvAi };
+bcgWfdset devWfBunchClkGen = { { 5, NULL, NULL, initWfRecord, NULL }, readWf };
 
 epicsExportAddress(dset, devAoBunchClkGen);
 epicsExportAddress(dset, devAiBunchClkGen);
@@ -1169,8 +1184,9 @@ char*    xname="initParam";
 
 
 /*********************************************************************/
-static long initBiRecord( struct biRecord* pbi )
+static long initBiRecord( struct dbCommon* pcommon )
 {
+struct biRecord* pbi = (struct biRecord*)pcommon;
 struct vmeio*  pvmeio;
 struct PvtBi*  ptr;
 long           status;
@@ -1298,8 +1314,9 @@ struct PvtBi*  ptr;
 
 
 /************************************************************************/
-static long initBoRecord( struct boRecord* pbo )
+static long initBoRecord( struct dbCommon* pcommon )
 {
+struct boRecord* pbo = (struct boRecord*)pcommon;
 USHORT         value;
 ULONG          lval,
                lval1;
@@ -1465,8 +1482,9 @@ struct PvtBo*  ptr;
 
 
 /***************************************************************************/
-static long initAoRecord( struct aoRecord* pao )
+static long initAoRecord( struct dbCommon* pcommon )
 {
+struct aoRecord* pao = (struct aoRecord*)pcommon;
 USHORT         value;
 USHORT*        pReg;
 struct vmeio*  pvmeio;
@@ -1686,8 +1704,9 @@ struct vmeio* pvmeio = (struct vmeio*)&(pao->out.value);
 
 
 /**************************************************************************/
-static long initWfRecord( struct waveformRecord* pRec )
+static long initWfRecord( struct dbCommon* pcommon )
 {
+struct waveformRecord* pRec = (struct waveformRecord*)pcommon;
 struct vmeio*  pvmeio;
 USHORT         value;
 USHORT*        pReg;
@@ -1777,8 +1796,9 @@ struct vmeio*  pvmeio = (struct vmeio*)&(pRec->inp.value);
 
 
 /**************************************************************************/
-static long initAiRecord( struct aiRecord* pai )
+static long initAiRecord( struct dbCommon* pcommon )
 {
+struct aiRecord* pai = (struct aiRecord*)pcommon;
 long           status;
 struct vmeio*  pvmeio;
 

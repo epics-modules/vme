@@ -43,14 +43,14 @@ long avme9210_read( unsigned short, unsigned short, unsigned short*);
 
 /* global routines called implicitly through driver entry table */
 long avme9210_report(long);
-long avme9210_init();
-long avme9210_reboot();
+long avme9210_init(void);
+long avme9210_reboot(void);
 
 struct {
    long number;
-   DRVSUPFUN report;
-   DRVSUPFUN init;
-   DRVSUPFUN reboot;
+   long (*report)(long);
+   long (*init)(void);
+   long (*reboot)(void);
 } drvAvme9210 ={
   3,
   avme9210_report,

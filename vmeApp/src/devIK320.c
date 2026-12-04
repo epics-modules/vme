@@ -185,68 +185,53 @@ IK320FunctionDescRec devFunctMenu[][5]= {
     },
 };
 
-STATIC long ik320InitFunct();
-STATIC long ik320WriteFunct();
-STATIC long ik320InitDir();
-STATIC long ik320InitModeX3();
-STATIC long ik320WriteMbboSync();
-STATIC long ik320InitMbbo();
-STATIC long get_ioint_info();
+STATIC long ik320InitFunct(struct dbCommon *pcommon);
+STATIC long ik320WriteFunct(mbboRecord *prec);
+STATIC long ik320InitDir(struct dbCommon *pcommon);
+STATIC long ik320InitModeX3(struct dbCommon *pcommon);
+STATIC long ik320WriteMbboSync(mbboRecord *prec);
+STATIC long ik320InitMbbo(mbboRecord *prec, IK320FunctionDescRec *menu,
+                          int nels, int multiDim);
+STATIC long get_ioint_info(int cmd, struct dbCommon *prec, IOSCANPVT *ppvt);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   write_mbbo;
-} devIK320Funct_dset;
-devIK320Funct_dset devIK320Funct = {
-    5,
-    NULL,
-    NULL,
-    ik320InitFunct,
-    NULL,
+/* Use Base's typed dsets, falling back to module-local typed structs with the
+ * same layout on Base versions that predate the HAS_xxxdset macros. */
+
+#ifndef HAS_aidset
+typedef struct aidset {
+    dset common;
+    long (*read_ai)(struct aiRecord *prec);
+    long (*special_linconv)(struct aiRecord *prec, int after);
+} aidset;
+#endif
+#ifndef HAS_mbbodset
+typedef struct mbbodset {
+    dset common;
+    long (*write_mbbo)(struct mbboRecord *prec);
+} mbbodset;
+#endif
+#ifndef HAS_stringoutdset
+typedef struct stringoutdset {
+    dset common;
+    long (*write_stringout)(struct stringoutRecord *prec);
+} stringoutdset;
+#endif
+
+mbbodset devIK320Funct = {
+    { 5, NULL, NULL, ik320InitFunct, NULL },
     ik320WriteFunct
 };
 epicsExportAddress(dset, devIK320Funct);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   write_mbbo;
-} devIK320Dir_dset;
-devIK320Dir_dset devIK320Dir = {
-    5,
-    NULL,
-    NULL,
-    ik320InitDir,
-    NULL,
-    ik320WriteMbboSync,
+mbbodset devIK320Dir = {
+    { 5, NULL, NULL, ik320InitDir, NULL },
+    ik320WriteMbboSync
 };
 epicsExportAddress(dset, devIK320Dir);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   write_mbbo;
-} devIK320ModeX3_dset;
-devIK320ModeX3_dset devIK320ModeX3 = {
-    5,
-    NULL,
-    NULL,
-    ik320InitModeX3,
-    NULL,
-    ik320WriteMbboSync,
+mbbodset devIK320ModeX3 = {
+    { 5, NULL, NULL, ik320InitModeX3, NULL },
+    ik320WriteMbboSync
 };
 epicsExportAddress(dset, devIK320ModeX3);
 
@@ -258,25 +243,11 @@ typedef struct DevIK320AiRec_
     IOSCANPVT   scanPvt;
 } DevIK320AiRec, *DevIK320Ai;
 
-STATIC long ik320InitAiRec();
-STATIC long ik320ReadAi();
+STATIC long ik320InitAiRec(struct dbCommon *pcommon);
+STATIC long ik320ReadAi(aiRecord *prec);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   read_ai;
-    DEVSUPFUN   special_linconv;
-} devIK320Ai_dset;
-devIK320Ai_dset devIK320Ai = {
-    6,
-    NULL,
-    NULL,
-    ik320InitAiRec,
-    get_ioint_info,
+aidset devIK320Ai = {
+    { 6, NULL, NULL, ik320InitAiRec, get_ioint_info },
     ik320ReadAi,
     NULL
 };
@@ -294,28 +265,14 @@ typedef struct DevIK320GroupAiRec_
     epicsMutexId mutex;
 } DevIK320GroupAiRec, *DevIK320GroupAi;
 
-STATIC long ik320InitGroupAi();
-STATIC long ik320InitGroupAiRec();
-STATIC long ik320ReadGroupAi();
+STATIC long ik320InitGroupAi(int after);
+STATIC long ik320InitGroupAiRec(struct dbCommon *pcommon);
+STATIC long ik320ReadGroupAi(aiRecord *prec);
 
 STATIC void ik320GroupPost(DevIK320GroupAi grp);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   read_ai;
-    DEVSUPFUN   special_linconv;
-} devIK320GroupAi_dset;
-devIK320GroupAi_dset devIK320GroupAi = {
-    6,
-    NULL,
-    ik320InitGroupAi,
-    ik320InitGroupAiRec,
-    NULL,
+aidset devIK320GroupAi = {
+    { 6, NULL, ik320InitGroupAi, ik320InitGroupAiRec, NULL },
     ik320ReadGroupAi,
     NULL
 };
@@ -386,25 +343,12 @@ STATIC IK320ParmRec parmTable[]={
 };
 #undef PE
 
-STATIC long ik320InitParm();
-STATIC long ik320WriteParm();
+STATIC long ik320InitParm(struct dbCommon *pcommon);
+STATIC long ik320WriteParm(stringoutRecord *prec);
 
-typedef struct
-{
-    long        number;
-    DEVSUPFUN   report;
-    DEVSUPFUN   init;
-    DEVSUPFUN   init_record;
-    DEVSUPFUN   get_ioint_info;
-    DEVSUPFUN   write_stringout;
-} devIK320Parm_dset;
-devIK320Parm_dset devIK320Parm = {
-    5,
-    NULL,
-    NULL,
-    ik320InitParm,
-    NULL,
-    ik320WriteParm,
+stringoutdset devIK320Parm = {
+    { 5, NULL, NULL, ik320InitParm, NULL },
+    ik320WriteParm
 };
 epicsExportAddress(dset, devIK320Parm);
 
@@ -490,8 +434,9 @@ STATIC long ik320InitGroupAi(int after)
 }
 
 
-STATIC long ik320InitGroupAiRec(aiRecord *prec)
+STATIC long ik320InitGroupAiRec(struct dbCommon *pcommon)
 {
+    aiRecord       *prec = (aiRecord *)pcommon;
     DevIK320GroupAi devState;
     long            status=S_dev_noMemory;
 
@@ -634,14 +579,20 @@ STATIC long ik320Connect(struct link *link, short *axis, IK320Driver *drv)
     return(drvIK320Connect(sw1,sw2,irqLevel,drv));
 }
 
-STATIC long ik320InitFunct(mbboRecord *prec)
+STATIC long ik320InitFunct(struct dbCommon *pcommon)
 {
-    return(ik320InitMbbo(prec, devFunctMenu, NUM_ELS(devFunctMenu[0]), 1));
+    mbboRecord *prec = (mbboRecord *)pcommon;
+    /* devFunctMenu is a 2D table; ik320InitMbbo indexes it as a flat array */
+    return(ik320InitMbbo(prec, (IK320FunctionDescRec *)devFunctMenu,
+                         NUM_ELS(devFunctMenu[0]), 1));
 }
 
-STATIC long ik320InitDir(mbboRecord *prec)
+STATIC long ik320InitDir(struct dbCommon *pcommon)
 {
-    long rval = ik320InitMbbo(prec, devDirMenu, NUM_ELS(devDirMenu[0]), 1);
+    mbboRecord *prec = (mbboRecord *)pcommon;
+    /* devDirMenu is a 2D table; ik320InitMbbo indexes it as a flat array */
+    long rval = ik320InitMbbo(prec, (IK320FunctionDescRec *)devDirMenu,
+                              NUM_ELS(devDirMenu[0]), 1);
     if (OK == rval)
     {
         if (!prec->pini)
@@ -656,8 +607,9 @@ STATIC long ik320InitDir(mbboRecord *prec)
     return(rval);
 }
 
-STATIC long ik320InitModeX3(mbboRecord *prec)
+STATIC long ik320InitModeX3(struct dbCommon *pcommon)
 {
+    mbboRecord *prec = (mbboRecord *)pcommon;
     long rval = ik320InitMbbo(prec, devX3ModeMenu, NUM_ELS(devX3ModeMenu), 0);
     if (OK == rval)
     {
@@ -897,8 +849,9 @@ cleanup:
     return(OK);
 }
 
-STATIC long ik320InitAiRec(aiRecord *prec)
+STATIC long ik320InitAiRec(struct dbCommon *pcommon)
 {
+    aiRecord       *prec = (aiRecord *)pcommon;
     long            status;
     DevIK320Ai      devState=0;
 
@@ -925,7 +878,7 @@ cleanup:
     return(status);
 }
 
-STATIC long get_ioint_info(int cmd, dbCommon *prec, IOSCANPVT *ppvt)
+STATIC long get_ioint_info(int cmd, struct dbCommon *prec, IOSCANPVT *ppvt)
 {
     DevIK320Ai devState = (DevIK320Ai)prec->dpvt;
 
@@ -1079,8 +1032,9 @@ cleanup:
     return(2);  /* no conversion; we did it on our own */
 }
 
-STATIC long ik320InitParm(stringoutRecord *prec)
+STATIC long ik320InitParm(struct dbCommon *pcommon)
 {
+    stringoutRecord *prec = (stringoutRecord *)pcommon;
     long rval = ik320Connect(&prec->out, (short*)0 /* no axis info needed */,
                              (IK320Driver*)&prec->dpvt);
     if (rval)

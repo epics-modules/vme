@@ -140,8 +140,24 @@ STATIC long scaler_write_preset(scalerRecord *psr, int signal, long val);
 STATIC long scaler_arm(scalerRecord *psr, int val);
 STATIC long scaler_done(scalerRecord *psr);
 
-SCALERDSET devScaler = {
-	7, 
+/* The scaler record's device support table (SCALERDSET in devScaler.h) is
+ * declared with DEVSUPFUN members.  Define a typed equivalent with the same
+ * layout so the entries need no function-pointer casts. */
+typedef struct {
+	long		number;
+	long		(*report)(int level);
+	long		(*init)(int after);
+	long		(*init_record)(scalerRecord *psr, CALLBACK *pcallback);
+	long		(*get_ioint_info)(int cmd, scalerRecord *psr, IOSCANPVT *ppvt);
+	long		(*reset)(scalerRecord *psr);
+	long		(*read)(scalerRecord *psr, long *val);
+	long		(*write_preset)(scalerRecord *psr, int signal, long val);
+	long		(*arm)(scalerRecord *psr, int val);
+	long		(*done)(scalerRecord *psr);
+} scalerDbgdset;
+
+scalerDbgdset devScaler = {
+	7,
 	scaler_report,
 	scaler_init,
 	scaler_init_record,

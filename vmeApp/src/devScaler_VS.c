@@ -200,8 +200,24 @@ void scalerVS_Setup(int num_cards, int addrs, int vector, int intlevel);
 void scalerVS_show(int card, int level);
 void scalerVS_regShow(int card, int level);
 
-SCALERDSET devScaler_VS = {
-	7, 
+/* The scaler record's device support table (SCALERDSET in devScaler.h) is
+ * declared with DEVSUPFUN members.  Define a typed equivalent with the same
+ * layout so the entries need no function-pointer casts. */
+typedef struct {
+	long		number;
+	long		(*report)(int level);
+	long		(*init)(int after);
+	long		(*init_record)(scalerRecord *psr, CALLBACK *pcallback);
+	long		(*get_ioint_info)(int cmd, scalerRecord *psr, IOSCANPVT *ppvt);
+	long		(*reset)(scalerRecord *psr);
+	long		(*read)(scalerRecord *psr, long *val);
+	long		(*write_preset)(scalerRecord *psr, int signal, long val);
+	long		(*arm)(scalerRecord *psr, int val);
+	long		(*done)(scalerRecord *psr);
+} scalerVSdset;
+
+scalerVSdset devScaler_VS = {
+	7,
 	scalerVS_report,
 	scalerVS_init,
 	scalerVS_init_record,

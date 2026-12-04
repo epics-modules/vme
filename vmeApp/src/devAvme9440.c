@@ -179,82 +179,82 @@ static UCHAR  initFlag = FALSE;
 static ioCard cards[NOCARDS];
 
 
-/* Forward references */
+/* Forward references.  The init_record and get_ioint_info routines take a
+ * struct dbCommon * to match the typed dset slots, and recover the concrete
+ * record type internally. */
 static long init(int);
 static long checkLink(short);
-static long devAvme9440Report();
+static long devAvme9440Report(int level);
 static void avme9440_isr(void*);
 static long write_card(short,ULONG,ULONG);
 static long read_card(short,ULONG,USHORT*,int);
 
 static long write_bo(boRecord*);
-static long init_bo_record(boRecord*);
+static long init_bo_record(struct dbCommon*);
 
 static long read_bi(biRecord*);
-static long init_bi_record(biRecord*);
-static long get_bi_int_info(int,biRecord*,IOSCANPVT*);
+static long init_bi_record(struct dbCommon*);
+static long get_bi_int_info(int,struct dbCommon*,IOSCANPVT*);
 
 static long write_mbbo(mbboRecord*);
-static long init_mbbo_record(mbboRecord*);
+static long init_mbbo_record(struct dbCommon*);
 
 static long read_mbbi(mbbiRecord*);
 static long write_mbbo_card(short,ULONG,ULONG);
-static long init_mbbi_record(mbbiRecord*);
+static long init_mbbi_record(struct dbCommon*);
+
+
+/* The dsets below serve standard record types, so use the matching typed dsets
+ * from Base.  When building against a Base that predates the HAS_xxxdset macros,
+ * fall back to module-local typed structs with the same layout. */
+
+#ifndef HAS_bidset
+typedef struct bidset {
+    dset common;
+    long (*read_bi)(struct biRecord *prec);
+} bidset;
+#endif
+#ifndef HAS_bodset
+typedef struct bodset {
+    dset common;
+    long (*write_bo)(struct boRecord *prec);
+} bodset;
+#endif
+#ifndef HAS_mbbidset
+typedef struct mbbidset {
+    dset common;
+    long (*read_mbbi)(struct mbbiRecord *prec);
+} mbbidset;
+#endif
+#ifndef HAS_mbbodset
+typedef struct mbbodset {
+    dset common;
+    long (*write_mbbo)(struct mbboRecord *prec);
+} mbbodset;
+#endif
 
 
 /* Create the dset for devBoAvme9440 */
-static struct
-{
-   long      number;
-   DEVSUPFUN report;          /* used by dbior */
-   DEVSUPFUN init;            /* called 1 time before & after all records */
-   DEVSUPFUN init_record;     /* called 1 time for each record */
-   DEVSUPFUN get_ioint_info;  /* used for COS processing (not used for outputs)*/
-   DEVSUPFUN write_bo;        /* output command goes here */
-}
-devBoAvme9440 = {5, devAvme9440Report, init, init_bo_record, NULL, write_bo};
+bodset devBoAvme9440 =
+   {{5, devAvme9440Report, init, init_bo_record, NULL}, write_bo};
 epicsExportAddress( dset, devBoAvme9440 );
 
 
 /* Create the dset for devBiAvme9440 */
-static struct
-{
-   long      number;
-   DEVSUPFUN report;         /* used by dbior */
-   DEVSUPFUN init;           /* called 1 time before & after all records */
-   DEVSUPFUN init_record;    /* called 1 time for each record */
-   DEVSUPFUN get_ioint_info; /* used for COS processing */
-   DEVSUPFUN read_bi;        /* input command goes here */
-}
-devBiAvme9440 = {5, NULL, NULL, init_bi_record, get_bi_int_info, read_bi};
+bidset devBiAvme9440 =
+   {{5, NULL, NULL, init_bi_record, get_bi_int_info}, read_bi};
 epicsExportAddress( dset, devBiAvme9440 );
 
 
 /* Create the dset for devMbboAvme9440 */
-static struct
-{
-   long      number;
-   DEVSUPFUN report;
-   DEVSUPFUN init;
-   DEVSUPFUN init_record;
-   DEVSUPFUN get_ioint_info;
-   DEVSUPFUN write_mbbo;
-}
-devMbboAvme9440 = {5, NULL, NULL, init_mbbo_record, NULL, write_mbbo};
+mbbodset devMbboAvme9440 =
+   {{5, NULL, NULL, init_mbbo_record, NULL}, write_mbbo};
 epicsExportAddress( dset, devMbboAvme9440 );
 
 
 /* Create the dset for devMbbiAvme9440 */
-static struct
-{
-   long      number;
-   DEVSUPFUN report;
-   DEVSUPFUN init;
-   DEVSUPFUN init_record;
-   DEVSUPFUN get_ioint_info;
-   DEVSUPFUN read_mbbi;
-}
-devMbbiAvme9440 = {5, NULL, NULL, init_mbbi_record, NULL, read_mbbi};
+mbbidset devMbbiAvme9440 =
+   {{5, NULL, NULL, init_mbbi_record, NULL}, read_mbbi};
 epicsExportAddress( dset, devMbbiAvme9440 );
 
 
@@ -263,7 +263,7 @@ epicsExportAddress( dset, devMbbiAvme9440 );
  * Ultra groovy and useful reporting function called from 'dbior'.
  *
  ***************************************************************************/
-static long devAvme9440Report()
+static long devAvme9440Report(int level)
 {
 int i;
 int vec  = vecBase;
@@ -504,8 +504,9 @@ volatile UCHAR intStatWrite   = 0;
  * BO Initialization (Called one time for each BO AVME9440 card record)
  *
  **************************************************************************/
-static long init_bo_record( boRecord* pbo )
+static long init_bo_record( struct dbCommon* pcommon )
 {
+boRecord* pbo = (boRecord*)pcommon;
 int status = 0;
 USHORT stupid;
 
@@ -577,8 +578,9 @@ USHORT stupid;
  * BI Initialization (Called one time for each BI AVME9440 card record)
  *
  ***************************************************************************/
-static long init_bi_record( biRecord* pbi )
+static long init_bi_record( struct dbCommon* pcommon )
 {
+biRecord* pbi = (biRecord*)pcommon;
 int status = 0;
 USHORT stupid;
 
@@ -657,8 +659,9 @@ USHORT stupid;
  * MBBO Initialization (Called one time for each MBBO AVME9440 card record)
  *
  ***************************************************************************/
-static long init_mbbo_record( mbboRecord* pmbbo )
+static long init_mbbo_record( struct dbCommon* pcommon )
 {
+mbboRecord* pmbbo = (mbboRecord*)pcommon;
 USHORT stupid;
 int status = 0;
 struct vmeio* pvmeio;
@@ -732,8 +735,9 @@ struct vmeio* pvmeio;
  * MBBI Initialization (Called one time for each MBBI AVME9440 card record)
  *
  ***************************************************************************/
-static long init_mbbi_record( mbbiRecord* pmbbi )
+static long init_mbbi_record( struct dbCommon* pcommon )
 {
+mbbiRecord* pmbbi = (mbbiRecord*)pcommon;
 int status = 0;
 USHORT stupid;
 
@@ -1035,8 +1039,9 @@ static long checkLink( short card )
  * BI record interrupt routine
  *
  ***************************************************************************/
-static long get_bi_int_info( int cmd, biRecord* pbi, IOSCANPVT* ppvt )
+static long get_bi_int_info( int cmd, struct dbCommon* pcommon, IOSCANPVT* ppvt )
 {
+biRecord* pbi = (biRecord*)pcommon;
 struct vmeio* pvmeio;
 volatile avme9440* pc;
 

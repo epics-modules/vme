@@ -14,6 +14,10 @@ nav_order: 2
 - TOC
 {:toc}
 
+## Unreleased
+
+- Fixed C23 build issues.
+
 ## Release 2-9-5 (Jun 7, 2023)
 
 - Include file fix to build under newer versions of base
