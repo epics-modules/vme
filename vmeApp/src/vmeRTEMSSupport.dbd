@@ -22,3 +22,6 @@ device(ai,VME_IO,devIK320GroupAi,"Heidenhain IK320 Group")
 # Heidenhain IK320 (Till Straumann/BESSY)
 driver(drvIK320)
 
+# Struck SIS3803 scaler
+device(scaler,VME_IO,devScaler_SIS3803,"SIS3803")
+registrar(SIS3803Registrar)

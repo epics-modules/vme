@@ -88,3 +88,7 @@ registrar(vmeTest_Register)
 registrar(devHPLaserAxis_Register)
 registrar(drvCAEN_v895Register)
 registrar(BCGCRegistrar)
+
+# Struck SIS3803 scaler
+device(scaler,VME_IO,devScaler_SIS3803,"SIS3803")
+registrar(SIS3803Registrar)
