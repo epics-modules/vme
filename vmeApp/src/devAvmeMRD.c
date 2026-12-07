@@ -122,6 +122,7 @@
 #include <biRecord.h>
 #include <mbbiRecord.h>
 #include <longinRecord.h>
+#include <epicsStdio.h>
 
 
 /* EPICS base version-specific include files */

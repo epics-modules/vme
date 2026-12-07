@@ -113,7 +113,6 @@
 #define WAIT_FOREVER (-1)
 #include <bsp.h>
 #include <epicsStdlib.h>
-#include <epicsStdioRedirect.h>
 #include <semaphore.h>
 #endif
 
@@ -138,6 +137,7 @@
 
 #include "drvIK320.h"
 #include "drvIK320ErrStat.h"
+#include <epicsStdio.h>
 
 /* Define for return test on locationProbe() */
 #define PROBE_SUCCESS(STATUS) ((STATUS)==S_dev_addressOverlap)
