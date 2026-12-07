@@ -99,6 +99,7 @@
 #include <biRecord.h>
 #include <mbboRecord.h>
 #include <mbbiRecord.h>
+#include <epicsStdio.h>
 
 
 /* Define symbolic constants */
@@ -271,15 +272,14 @@ int base = addrBase;
 
 
    /* Output information */
-   printf( "\nAVME9440 Configuration - " );
-
    if( initFlag == TRUE )
    {
-      printf( "%d card(s) are configured\n", avme9440_link_count );
+      printf( "\nAVME9440 Configuration - %d card(s) are configured\n",
+              avme9440_link_count );
    }
    else
    {
-      printf( "no cards are configured\n" );
+      printf( "\nAVME9440 Configuration - no cards are configured\n" );
    }
 
    for( i = 0; i < avme9440_link_count; ++i )
@@ -290,7 +290,7 @@ int base = addrBase;
          continue;
       }
 
-      printf( "\tCard %2.2d at 0x%4.4X, IRQ 0x%2.2X, input 0x%4.4X, output 0x%4.4X\n",
+      printf( "\tAVME9440 card %2.2d at 0x%4.4X, IRQ 0x%2.2X, input 0x%4.4X, output 0x%4.4X\n",
               (i + 1), base, vec, cards[i].card->inputData, cards[i].card->outputData );
 
       ++vec;
