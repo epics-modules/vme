@@ -135,28 +135,12 @@ STATIC long scaler_init(int after);
 STATIC long scaler_init_record(struct scalerRecord *psr, CALLBACK *pcallback);
 #define scaler_get_ioint_info NULL
 STATIC long scaler_reset(scalerRecord *psr);
-STATIC long scaler_read(scalerRecord *psr, long *val);
-STATIC long scaler_write_preset(scalerRecord *psr, int signal, long val);
+STATIC long scaler_read(scalerRecord *psr, epicsUInt32 *val);
+STATIC long scaler_write_preset(scalerRecord *psr, int signal, unsigned long val);
 STATIC long scaler_arm(scalerRecord *psr, int val);
 STATIC long scaler_done(scalerRecord *psr);
 
-/* The scaler record's device support table (SCALERDSET in devScaler.h) is
- * declared with DEVSUPFUN members.  Define a typed equivalent with the same
- * layout so the entries need no function-pointer casts. */
-typedef struct {
-	long		number;
-	long		(*report)(int level);
-	long		(*init)(int after);
-	long		(*init_record)(scalerRecord *psr, CALLBACK *pcallback);
-	long		(*get_ioint_info)(int cmd, scalerRecord *psr, IOSCANPVT *ppvt);
-	long		(*reset)(scalerRecord *psr);
-	long		(*read)(scalerRecord *psr, long *val);
-	long		(*write_preset)(scalerRecord *psr, int signal, long val);
-	long		(*arm)(scalerRecord *psr, int val);
-	long		(*done)(scalerRecord *psr);
-} scalerDbgdset;
-
-scalerDbgdset devScaler = {
+SCALERDSET devScaler = {
 	7,
 	scaler_report,
 	scaler_init,
@@ -535,7 +519,7 @@ STATIC long scaler_reset(scalerRecord *psr)
 * scaler_read()
 * return pointer to array of scaler values (on the card)
 ****************************************************/
-STATIC long scaler_read(scalerRecord *psr, long *val)
+STATIC long scaler_read(scalerRecord *psr, epicsUInt32 *val)
 {
 	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;
@@ -571,7 +555,7 @@ STATIC long scaler_read(scalerRecord *psr, long *val)
 /***************************************************
 * scaler_write_preset()
 ****************************************************/
-STATIC long scaler_write_preset(scalerRecord *psr, int signal, long val)
+STATIC long scaler_write_preset(scalerRecord *psr, int signal, unsigned long val)
 {
 	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;

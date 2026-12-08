@@ -192,31 +192,15 @@ STATIC long scalerVS_init(int after);
 STATIC long scalerVS_init_record(scalerRecord *psr, CALLBACK *pcallback);
 #define scalerVS_get_ioint_info NULL
 STATIC long scalerVS_reset(scalerRecord *psr);
-STATIC long scalerVS_read(scalerRecord *psr, long *val);
-STATIC long scalerVS_write_preset(scalerRecord *psr, int signal, long val);
+STATIC long scalerVS_read(scalerRecord *psr, epicsUInt32 *val);
+STATIC long scalerVS_write_preset(scalerRecord *psr, int signal, unsigned long val);
 STATIC long scalerVS_arm(scalerRecord *psr, int val);
 STATIC long scalerVS_done(scalerRecord *psr);
 void scalerVS_Setup(int num_cards, int addrs, int vector, int intlevel);
 void scalerVS_show(int card, int level);
 void scalerVS_regShow(int card, int level);
 
-/* The scaler record's device support table (SCALERDSET in devScaler.h) is
- * declared with DEVSUPFUN members.  Define a typed equivalent with the same
- * layout so the entries need no function-pointer casts. */
-typedef struct {
-	long		number;
-	long		(*report)(int level);
-	long		(*init)(int after);
-	long		(*init_record)(scalerRecord *psr, CALLBACK *pcallback);
-	long		(*get_ioint_info)(int cmd, scalerRecord *psr, IOSCANPVT *ppvt);
-	long		(*reset)(scalerRecord *psr);
-	long		(*read)(scalerRecord *psr, long *val);
-	long		(*write_preset)(scalerRecord *psr, int signal, long val);
-	long		(*arm)(scalerRecord *psr, int val);
-	long		(*done)(scalerRecord *psr);
-} scalerVSdset;
-
-scalerVSdset devScaler_VS = {
+SCALERDSET devScaler_VS = {
 	7,
 	scalerVS_report,
 	scalerVS_init,
@@ -570,7 +554,7 @@ STATIC long scalerVS_reset(scalerRecord *psr)
 * scalerVS_read()
 * return pointer to array of scaler values (on the card)
 ****************************************************/
-STATIC long scalerVS_read(scalerRecord *psr, long *val)
+STATIC long scalerVS_read(scalerRecord *psr, epicsUInt32 *val)
 {
 	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;
@@ -587,9 +571,9 @@ STATIC long scalerVS_read(scalerRecord *psr, long *val)
 	for (i=0, offset=READ_XFER_REG_OFFSET; i < scalerVS_state[card]->num_channels; i++, offset+=4) {
 		val[i] = readReg32(addr,offset);
 		if (i==0) {
-			Debug2(11,"scalerVS_read: ...(chan %d = %ld)\n", i, val[i]);
+			Debug2(11,"scalerVS_read: ...(chan %d = %lu)\n", i, (unsigned long)val[i]);
 		} else {
-			Debug2(20,"scalerVS_read: ...(chan %d = %ld)\n", i, val[i]);
+			Debug2(20,"scalerVS_read: ...(chan %d = %lu)\n", i, (unsigned long)val[i]);
 		}
 	}
 
@@ -618,7 +602,7 @@ int gate_freq_bits[GATE_FREQ_TABLE_LENGTH] = {
 * get called once for each channel, but we do all the real work on the first call.
 * From then on, we just make sure the presets are zero, and fix them if they aren't.
 ****************************************************/
-STATIC long scalerVS_write_preset(scalerRecord *psr, int signal, long val)
+STATIC long scalerVS_write_preset(scalerRecord *psr, int signal, unsigned long val)
 {
  	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;
@@ -630,7 +614,7 @@ STATIC long scalerVS_write_preset(scalerRecord *psr, int signal, long val)
 
 	if (devScaler_VSDebug >= 5) {
 		printf("%s(%d):",__FILE__,__LINE__);
-		printf("scalerVS_write_preset: card %d, signal %d, val %ld\n", card, signal, val);
+		printf("scalerVS_write_preset: card %d, signal %d, val %lu\n", card, signal, val);
 	}
 
 	if (card >= scalerVS_total_cards) return(ERROR);
