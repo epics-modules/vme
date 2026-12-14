@@ -42,6 +42,7 @@ iocshLoad("$(VME)/iocsh/Acromag_AVME9440.iocsh", "PREFIX=xxx:, INSTANCE=avme:, V
 | `INT_VEC` | First call | -- | Interrupt vector |
 | `MAX_CARDS` | No | 1 | Total number of cards |
 | `CARD` | No | 0 | Card number |
+| `RESTORE_OUTPUTS` | No | NO | Drive restored output values to hardware at startup |
 
 The script calls `devAvme9440Config(ncards, base, vector)` and loads
 `Acromag_16IO.db`. When configuring manually:
@@ -77,6 +78,28 @@ All use VME_IO link type (`#C<card> S<signal> @`).
 I/O Intr scanning is available for bi records on input signals 0-7 only. If
 interrupts are needed for mbbi-type values, use bi records with `SCAN="I/O Intr"`
 linked to calc records.
+
+## Output State After Reset
+
+A power cycle or hard reset returns the AVME-9440 output register to its
+hardware default while autosave restores the saved values to the bo records.
+Because the restored records are not processed, the saved values are not written
+back to the board: the display and the physical outputs disagree until the next
+operator write. The board exposes its output register as readback on input
+signals 16-31, so this mismatch is observable.
+
+By default, the EPICS support leaves things in this mismatched state, with
+the outputs showing the same values as when the IOC was last autosaved, while
+the inputs show the current state. The RESTORE_OUTPUTS macro can be set to 'YES'
+in order to override this behavior and driving the outputs back to their saved
+values on IOC initialization.
+
+{: .warning }
+> `RESTORE_OUTPUTS=YES` re-asserts the saved output values on **every** IOC boot,
+> including unattended automatic restarts. For actuators whose de-energized state
+> is their safe state (relays, shutters, valves), this can energize outputs with
+> no operator present. Leave it at the default (`NO`) unless re-asserting outputs
+> at startup is known to be safe for the connected equipment.
 
 ## Debug Variable
 

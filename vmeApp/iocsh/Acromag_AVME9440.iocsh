@@ -16,6 +16,11 @@
 #- CARD           - Optional: Card Number
 #-                  Default: 0
 #-
+#- RESTORE_OUTPUTS - Optional: Drive autosave-restored output values to the
+#-                  hardware at IOC startup (PINI). See the AVME9440
+#-                  documentation for the safety implications of enabling this.
+#-                  Default: NO
+#-
 #- ###################################################
 
 #- Acromag AVME9440 setup parameters:
@@ -23,6 +28,6 @@
 $(AVME9440_INIT_COMPLETE="") devAvme9440Config($(MAX_CARDS=1), $(ADDRESS), $(INT_VEC))
 
 #- Acromag general purpose Digital I/O
-dbLoadRecords("$(VME)/vmeApp/Db/Acromag_16IO.db", "P=$(PREFIX), A=$(INSTANCE), C=$(CARD=0)")
+dbLoadRecords("$(VME)/vmeApp/Db/Acromag_16IO.db", "P=$(PREFIX), A=$(INSTANCE), C=$(CARD=0), RESTORE_OUTPUTS=$(RESTORE_OUTPUTS=NO)")
 
 epicsEnvSet("AVME9440_INIT_COMPLETE", "#")
