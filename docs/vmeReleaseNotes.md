@@ -16,7 +16,15 @@ nav_order: 2
 
 ## Unreleased
 
-- Fixed C23 build issues.
+- Added Struck SIS3803 scaler device support
+- AVME9440: added the RESTORE_OUTPUTS macro to drive autosave-restored outputs to
+  the hardware at IOC startup; defaults off, preserving prior behavior
+- Added an iocsh binding for the bunch clock generator
+- IK320 support can now be built into an RTEMS library
+- Device reports (dbior) now honor IOC shell output redirection
+- Fixed C23 build issues
+- vmeRecord.dbd is now installed so downstream IOCs can include it
+- Added cfg-based build dependencies (VME_DEPS) for downstream IOCs
 
 ## Release 2-9-5 (Jun 7, 2023)
 
