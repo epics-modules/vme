@@ -164,8 +164,8 @@ STATIC long scalerSIS3803_init(int after);
 STATIC long scalerSIS3803_init_record(scalerRecord *psr, CALLBACK *pcallback);
 #define scalerSIS3803_get_ioint_info NULL
 STATIC long scalerSIS3803_reset(scalerRecord *psr);
-STATIC long scalerSIS3803_read(scalerRecord *psr, long *val);
-STATIC long scalerSIS3803_write_preset(scalerRecord *psr, int signal, long val);
+STATIC long scalerSIS3803_read(scalerRecord *psr, epicsUInt32 *val);
+STATIC long scalerSIS3803_write_preset(scalerRecord *psr, int signal, unsigned long val);
 STATIC long scalerSIS3803_arm(scalerRecord *psr, int val);
 STATIC long scalerSIS3803_done(scalerRecord *psr);
 void SIS3803Setup(int num_cards, int addrs);
@@ -180,15 +180,15 @@ static int scalerSIS3803_card_exists(int card)
 
 SCALERDSET devScaler_SIS3803 = {
 	7,
-	(DEVSUPFUN)scalerSIS3803_report,
-	(DEVSUPFUN)scalerSIS3803_init,
-	(DEVSUPFUN)scalerSIS3803_init_record,
+	scalerSIS3803_report,
+	scalerSIS3803_init,
+	scalerSIS3803_init_record,
 	scalerSIS3803_get_ioint_info,
-	(DEVSUPFUN)scalerSIS3803_reset,
-	(DEVSUPFUN)scalerSIS3803_read,
-	(DEVSUPFUN)scalerSIS3803_write_preset,
-	(DEVSUPFUN)scalerSIS3803_arm,
-	(DEVSUPFUN)scalerSIS3803_done
+	scalerSIS3803_reset,
+	scalerSIS3803_read,
+	scalerSIS3803_write_preset,
+	scalerSIS3803_arm,
+	scalerSIS3803_done
 };
 epicsExportAddress(dset, devScaler_SIS3803);
 
@@ -278,10 +278,10 @@ STATIC long scalerSIS3803_init(int after)
 		scalerSIS3803_state[card]->card_exists = 1;
 		scalerSIS3803_state[card]->done = 1;
 		scalerSIS3803_total_cards++;
-		Debug(2,"scalerSIS3803_init: found card %d @ %p\n", card);
+		Debug2(2,"scalerSIS3803_init: found card %d @ %p\n", card, (void *)localAddr);
 	}
 
-	Debug(3,"scalerSIS3803_init: Total cards = %d\n", scalerSIS3803_total_cards);
+	Debug(3,"scalerSIS3803_init: Total cards = %ld\n", scalerSIS3803_total_cards);
 	return(0);
 }
 
@@ -357,7 +357,7 @@ STATIC long scalerSIS3803_reset(scalerRecord *psr)
 * read the (now-static) shadow registers -- gives a consistent snapshot
 * across channels, same as devScaler_VS's write-clock-then-read pattern.
 ****************************************************/
-STATIC long scalerSIS3803_read(scalerRecord *psr, long *val)
+STATIC long scalerSIS3803_read(scalerRecord *psr, epicsUInt32 *val)
 {
 	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;
@@ -371,7 +371,7 @@ STATIC long scalerSIS3803_read(scalerRecord *psr, long *val)
 
 	for (i=0, offset=READ_SHADOW_BASE; i < NUM_CHANNELS; i++, offset+=4) {
 		val[i] = readReg32(addr, offset);
-		Debug(20,"scalerSIS3803_read: chan counts = %ld\n", val[i]);
+		Debug(20,"scalerSIS3803_read: chan counts = %lu\n", (unsigned long)val[i]);
 	}
 
 	return(0);
@@ -385,7 +385,7 @@ STATIC long scalerSIS3803_read(scalerRecord *psr, long *val)
 * no-op: a timed count needs external hardware gating the front-panel INH
 * input from a delay/pulse generator, not a device-support-level timer.
 ****************************************************/
-STATIC long scalerSIS3803_write_preset(scalerRecord *psr, int signal, long val)
+STATIC long scalerSIS3803_write_preset(scalerRecord *psr, int signal, unsigned long val)
 {
 	devScalerPvt *dpvt = psr->dpvt;
 	int card = dpvt->card;
@@ -393,7 +393,7 @@ STATIC long scalerSIS3803_write_preset(scalerRecord *psr, int signal, long val)
 	if (!scalerSIS3803_card_exists(card)) return(ERROR);
 	if (signal >= MAX_SCALER_CHANNELS) return(ERROR);
 
-	Debug2(5,"scalerSIS3803_write_preset: no hardware preset capability; ignoring (signal %d, val %ld)\n",
+	Debug2(5,"scalerSIS3803_write_preset: no hardware preset capability; ignoring (signal %d, val %lu)\n",
 		signal, val);
 
 	return(0);
