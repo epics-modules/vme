@@ -14,7 +14,7 @@ nav_order: 2
 - TOC
 {:toc}
 
-## Unreleased
+## Release 2-10 (Dec 14, 2026)
 
 - Added Struck SIS3803 scaler device support
 - AVME9440: added the RESTORE_OUTPUTS macro to drive autosave-restored outputs to
