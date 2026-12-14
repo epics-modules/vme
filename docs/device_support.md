@@ -23,6 +23,7 @@ hardware:
 | [Heidenhain IK320](IK320_setup.md) | VME encoder counter/interpolator |
 | [HP 10895A](HP_10895A.md) | Laser axis interferometer |
 | [Joerger VSC/VS Scalers](Joerger_scaler.md) | 32-bit scaler/counter/timer modules |
+| [Struck SIS3803](SIS3803.md) | 16-channel, 32-bit latching scaler/counter |
 | [MRD-100](MRD100.md) | Machine status link (accelerator data) |
 | [VMIC VMI4116](VMI4116.md) | 8-channel, 16-bit DAC |
 
@@ -30,3 +31,4 @@ Most device support is **vxWorks only**. Exceptions:
 
 - **Acromag AVME-9440**: OS independent (uses EPICS devLib)
 - **Heidenhain IK320**: Builds on both vxWorks and RTEMS
+- **Struck SIS3803**: Builds on both vxWorks and RTEMS
